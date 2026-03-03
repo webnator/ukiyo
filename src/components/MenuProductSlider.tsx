@@ -143,6 +143,7 @@ export default function MenuProductSlider() {
 
   return (
     <section
+      id="menu-slider"
       className="w-full py-16 px-5 menu-slider-section overflow-hidden"
       aria-label={t.menuSlider.sectionTitle}
     >

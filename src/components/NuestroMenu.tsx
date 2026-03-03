@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useSeason } from "@/context/SeasonContext";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
 import { useHighlights } from "@/hooks/useHighlights";
-import type { ProductWithTags } from "@/lib/database.types";
+import type { ProductWithTags, ProductType } from "@/lib/database.types";
 
 function CherryBlossom({ index }: { index: number }) {
   const delays = [0, 1.2, 2.4, 0.8, 1.8, 3.0, 0.5, 2.0, 1.5, 3.5, 0.3, 2.8];
@@ -238,6 +239,31 @@ function isVisibleInSeason(product: ProductWithTags, currentSeason: string): boo
   return DB_SEASON_MAP[seasonalTag.season ?? ""] === currentSeason;
 }
 
+// Aliases map user-friendly section slugs to product types
+const SECTION_ALIASES: Record<string, ProductType> = {
+  mochis: "mochis",
+  sweet: "postres",
+  postres: "postres",
+  drinks: "bebidas",
+  bebidas: "bebidas",
+  brunch: "salados",
+  salados: "salados",
+  tapas: "raciones",
+  raciones: "raciones",
+  combos: "combos",
+  otros: "otros",
+};
+
+function findCategoryIndex(
+  sectionParam: string,
+  categoryTabs: { productTypes: ProductType[] }[]
+): number {
+  const slug = sectionParam.toLowerCase().trim();
+  const targetType = SECTION_ALIASES[slug];
+  if (!targetType) return -1;
+  return categoryTabs.findIndex((cat) => cat.productTypes.includes(targetType));
+}
+
 export default function NuestroMenu() {
   const { t, locale } = useLanguage();
   const { season } = useSeason();
@@ -245,6 +271,9 @@ export default function NuestroMenu() {
   const { products: dbProducts, loading: productsLoading } = useProducts();
   const { categories: dbCategories, loading: categoriesLoading } = useCategories();
   const { products: highlightProducts, loading: highlightsLoading } = useHighlights("menuHighlights");
+  const searchParams = useSearchParams();
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const hasScrolledRef = useRef(false);
 
   const isLoading = productsLoading || categoriesLoading;
 
@@ -284,6 +313,31 @@ export default function NuestroMenu() {
         return dbProducts.some((p) => types.has(p.type) && isVisibleInSeason(p, season));
       });
   }, [dbCategories, dbProducts, locale, season]);
+
+  // Deep linking: match ?section= param to a category and scroll into view
+  const scrollToSection = useCallback(() => {
+    if (sectionRef.current) {
+      sectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (hasScrolledRef.current || categoryTabs.length === 0) return;
+
+    const sectionParam = searchParams.get("section");
+    if (!sectionParam) return;
+
+    const idx = findCategoryIndex(sectionParam, categoryTabs);
+    if (idx === -1) return; // invalid section — ignore, show default state
+
+    hasScrolledRef.current = true;
+
+    // Use rAF to set state asynchronously, then scroll after DOM settles
+    requestAnimationFrame(() => {
+      setActiveCategory(idx);
+      setTimeout(scrollToSection, 100);
+    });
+  }, [searchParams, categoryTabs, scrollToSection]);
 
   // For each category, get filtered products
   const currentCategory = categoryTabs[activeCategory];
@@ -347,7 +401,7 @@ export default function NuestroMenu() {
 
         {/* Category Tabs */}
         {categoryTabs.length > 0 && (
-          <div className="mb-6 max-w-full -mx-3">
+          <div ref={sectionRef} className="mb-6 max-w-full -mx-3">
             <div className="flex gap-3 overflow-x-auto px-3 py-3 scrollbar-hide" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
               {categoryTabs.map((category, index) => (
                 <CategoryTab

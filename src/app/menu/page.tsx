@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import NavBar from "@/components/NavBar";
 import NuestroMenu from "@/components/NuestroMenu";
 import SpecialtyDrinks from "@/components/SpecialtyDrinks";
@@ -48,7 +49,9 @@ export default function MenuPage() {
       <main>
         <MenuProductSlider />
         <SpecialtyDrinks />
-        <NuestroMenu />
+        <Suspense>
+          <NuestroMenu />
+        </Suspense>
       </main>
       <Footer />
       <WhatsAppButton />
